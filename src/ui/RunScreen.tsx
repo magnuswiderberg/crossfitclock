@@ -1,10 +1,11 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { Workout } from '../model/types'
 import { compile, formatTime, type Segment } from '../model/compile'
 import { saveActiveSession, clearActiveSession } from '../model/storage'
 import { useSession, type SessionRestore } from '../engine/useSession'
 import { useWakeLock } from '../engine/wakeLock'
 import { runShareCode } from '../model/share'
+import { sessionProperties, track } from '../model/usage'
 import { ShareQr } from './ShareQr'
 import { VoiceToggle } from './VoiceToggle'
 
@@ -45,6 +46,18 @@ export function RunScreen({ workout, restore, onExit, backRef }: Props) {
     },
   })
   useWakeLock(snap.status !== 'done')
+
+  // Count the session as finished once, when it reaches the done screen. The
+  // ref also keeps a remount from counting it again; "Go again" makes it
+  // running once more, which re-arms it for the next finish.
+  const finishCounted = useRef(snap.status === 'done')
+  useEffect(() => {
+    if (snap.status !== 'done') finishCounted.current = false
+    else if (!finishCounted.current) {
+      finishCounted.current = true
+      track('session_finished', sessionProperties(workout))
+    }
+  }, [snap.status, workout])
 
   // First system-back pauses the clock; once paused (or done) the press
   // falls through to App, which ends the session.
@@ -91,7 +104,15 @@ export function RunScreen({ workout, restore, onExit, backRef }: Props) {
           )}
         </div>
         <div className="overlay" style={{ position: 'relative', background: 'none', flex: 'none', paddingBottom: 40 }}>
-          <button className="btn" onClick={controls.restart}>
+          <button
+            className="btn"
+            onClick={() => {
+              // Another session, unlike Restart on the pause screen, which
+              // starts the same unfinished one over.
+              track('session_started', sessionProperties(workout))
+              controls.restart()
+            }}
+          >
             Go again
           </button>
           <button className="btn btn-ghost" onClick={exit}>

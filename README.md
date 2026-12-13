@@ -85,8 +85,9 @@ docker run -d -p 10000-10002:10000-10002 mcr.microsoft.com/azure-storage/azurite
 ## Deploy
 
 Infrastructure is Bicep in [infra/](infra/): an Azure Static Web App (Free)
-with managed functions, plus a `crossfitclock` database in an existing
-Cosmos account. One script deploys infra and content:
+with managed functions, a `crossfitclock` database in an existing Cosmos
+account, and an Application Insights resource for the usage events (below).
+One script deploys infra and content:
 
 ```powershell
 copy infra\deploy.local.example.json infra\deploy.local.json  # once, then fill in
@@ -132,6 +133,23 @@ Notes for development:
 - Regenerate the social card (`public/og-image.png`) with `scripts/build-og.ps1` after editing `scripts/og-card.html` — it repeats the landing page's headline, so change both together. Renders with Playwright's headless Chromium if present, else Chrome/Edge.
 - To test on a phone on your network: `npm run dev -- --host`, then open the printed network URL. Wake lock and PWA install require HTTPS or localhost, so from another device those features may be unavailable in dev.
 
+## Usage events
+
+The app counts what it is used for, without knowing by whom: there is no id, and no workout name or content. The events are `session_started` and `session_finished` (with `Source`: preset, shared or custom; `Minutes`; `Installed`), reported by the app through `POST /api/usage`, and `account_claimed`, `share_created` and `share_fetched`, recorded by the API when they happen. A session started but not finished was ended early. Sessions run offline, so their events wait in localStorage and are dated when they reach the server.
+
+They land as custom events in the shared `default-laws` workspace, under `AppRoleName` `crossfitclock`. The conventions, the two-year retention and a workbook that charts every app are in the `common-infra` repo. To look at this app alone, in the workspace's Logs:
+
+```kusto
+AppEvents
+| where AppRoleName == "crossfitclock"
+| summarize Started = countif(Name == "session_started"), Finished = countif(Name == "session_finished"),
+    Shares = countif(Name == "share_created"), Accounts = countif(Name == "account_claimed")
+    by Day = bin(TimeGenerated, 1d)
+| order by Day desc
+```
+
+`/api/usage` is public, so the session counts can be inflated by anyone who posts to it; the API accepts only the listed events and values, and the Application Insights resource stops taking data at 0.1 GB a day. Locally nothing is sent unless `USAGE_CONNECTION_STRING` is set in `api/local.settings.json`.
+
 ## Project structure
 
 ```
@@ -148,7 +166,7 @@ src/
   tokens.css  # Design tokens, shared by the app and the static pages
   styles.css  # All app styling
 public/       # Copied verbatim: the icon and the Azure SWA route config
-api/          # Azure Functions API (account claim/login, workout sync, share codes)
+api/          # Azure Functions API (account claim/login, workout sync, share codes, usage events)
 infra/        # Bicep templates and deploy script
 ```
 

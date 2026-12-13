@@ -11,6 +11,7 @@ import {
 } from '../model/storage'
 import { isConnected, recordDeletion, syncNow } from '../model/sync'
 import { findAddedCopy } from '../model/share'
+import { sessionProperties, track } from '../model/usage'
 import { ensureWorkoutClips, type ClipProgress } from '../engine/clips'
 import type { SessionRestore } from '../engine/useSession'
 import { HomeScreen } from './HomeScreen'
@@ -134,7 +135,13 @@ export function App() {
     // time the workout is run.
     prepareAudio(w)
     if (silentHintPending()) setPendingStart(w)
-    else navigate({ name: 'run', workout: w })
+    else beginSession(w)
+  }
+
+  /** Open the run screen on a fresh session — the one place a start is counted. */
+  const beginSession = (w: Workout) => {
+    track('session_started', sessionProperties(w))
+    navigate({ name: 'run', workout: w })
   }
 
   const hintGate = pendingStart && (
@@ -142,7 +149,7 @@ export function App() {
       onClose={() => {
         dismissSilentHint()
         setPendingStart(null)
-        navigate({ name: 'run', workout: pendingStart })
+        beginSession(pendingStart)
       }}
     />
   )

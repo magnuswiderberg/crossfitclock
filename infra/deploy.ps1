@@ -101,6 +101,16 @@ try {
   npm run build
   if ($LASTEXITCODE -ne 0) { throw 'App build failed' }
 
+  # api/dist is what runs. Building it here means a function added since the
+  # last local `npm run api` can't be missing from what is uploaded.
+  Write-Host "==> Building API" -ForegroundColor Cyan
+  if (-not (Test-Path (Join-Path $root 'api/node_modules'))) {
+    npm --prefix api ci
+    if ($LASTEXITCODE -ne 0) { throw 'API install failed' }
+  }
+  npm --prefix api run build
+  if ($LASTEXITCODE -ne 0) { throw 'API build failed' }
+
   Write-Host "==> Deploying to Static Web App '$SwaName', environment '$Environment'" -ForegroundColor Cyan
   # One deployment token serves every environment of the app.
   $token = az staticwebapp secrets list --name $SwaName --resource-group $ResourceGroup --query 'properties.apiKey' --output tsv

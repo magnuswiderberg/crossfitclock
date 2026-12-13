@@ -7,6 +7,7 @@ import {
   verifyCredentials,
   type Credentials,
 } from '../shared/auth'
+import { record } from '../shared/events'
 
 // Codes are treated as public info, so short beats unguessable: 4 chars from
 // the 31-char alphabet ≈ 920k combinations, plenty for collision-free creates.
@@ -92,6 +93,9 @@ async function create(req: HttpRequest, creds: Credentials): Promise<HttpRespons
     }
     try {
       await container.items.create(doc)
+      // A new code only: refreshing an existing share's snapshot (above) is
+      // the same share, not another one.
+      await record({ name: 'share_created' })
       return { status: 201, jsonBody: { code } }
     } catch (err) {
       if ((err as { code?: number }).code === 409) continue // collision — reroll
@@ -131,6 +135,9 @@ async function item(req: HttpRequest): Promise<HttpResponseInit> {
   if (!resource) return { status: 404, jsonBody: { error: 'not-found' } }
 
   if (req.method === 'GET') {
+    // Every look at a shared workout: the /c/<CODE> page, an import, and an
+    // "Update from share" alike.
+    await record({ name: 'share_fetched' })
     return { status: 200, jsonBody: { name: resource.name, workout: resource.workout } }
   }
 

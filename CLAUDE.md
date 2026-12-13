@@ -234,6 +234,30 @@ https://claude.ai/code/artifact/f9493707-f78e-4004-8377-cba3b34e32bb
   launch. Lighthouse flags `block`, but with the preload the cold-visit wait is
   a single round trip, and a brief blank beats a digit font that swaps.
 
+- **Usage events** (2026-12-13): anonymous counts of what the app is used
+  for, in the same shape as the other apps (conventions, retention and the
+  workbook live in the `common-infra` repo; they land in the shared
+  `default-laws` workspace as custom events with `AppRoleName`
+  `crossfitclock`). No id of any kind, so sessions can be counted but people
+  cannot, and nothing about a workout beyond `Source` (preset / shared /
+  custom), `Minutes` and `Installed`. Two paths, because a session never
+  touches the server: the client queues `session_started` /
+  `session_finished` in localStorage (`crossfitclock.usage.v1`,
+  `src/model/usage.ts`) and posts them to `POST /api/usage` when online, so
+  they are stamped on arrival, not when they happened; the API itself records
+  what it sees happen — `account_claimed`, `share_created` (a new code only),
+  `share_fetched`. `/api/usage` is public and can be spammed, which is
+  accepted: it takes only the event names and values listed in
+  `api/src/shared/events.ts` (client and API list must change together), so
+  the client-reported counts are approximate and the server-observed ones are
+  the reliable ones, and the app's Application Insights resource has a 0.1 GB
+  daily cap of its own. The API posts straight to the ingestion endpoint
+  (`api/src/shared/usage.ts`, a copy of `common-infra/node/usage.ts`), and the
+  setting is `USAGE_CONNECTION_STRING`, deliberately not
+  `APPLICATIONINSIGHTS_CONNECTION_STRING`, which would also turn on the
+  Functions host's own request logging. "Go again" counts as a new start;
+  Restart on the pause screen does not.
+
 ## Working notes
 
 - Open todos and feature ideas live in `initials/todos.md` (the `initials/`

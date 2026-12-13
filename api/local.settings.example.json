@@ -8,6 +8,7 @@
     "COSMOS_DATABASE": "crossfitclock",
     "COSMOS_INIT": "true",
     "SPEECH_KEY": "",
-    "SPEECH_REGION": "swedencentral"
+    "SPEECH_REGION": "swedencentral",
+    "USAGE_CONNECTION_STRING": ""
   }
 }
